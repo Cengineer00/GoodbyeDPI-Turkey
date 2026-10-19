@@ -201,6 +201,22 @@ başlayamaz; `service_install_*` scripts'leri yönlendiriciyi henüz başlatmaz.
 > `macos/scripts/_lib.sh` içindeki `method_args` fonksiyonunu düzenleyin —
 > tüm scripts'ler bu fonksiyonu paylaşır.
 
+Tüm yöntemlerde bu argümanların önüne `-H ":<alan adları>" -A none` eklenir:
+`DESYNC_EXCLUDE_HOSTS` listesindeki alan adları (ve alt alan adları) ciadpi'den
+hiçbir DPI atlatma işlemi uygulanmadan geçer. Varsayılan liste Microsoft
+alan adlarını içerir (`office.com`, `office365.com`, `outlook.com`, `live.com`,
+`microsoftonline.com`, `microsoft.com`, `cloud.microsoft`, `msauth.net`,
+`msftauth.net`), çünkü Microsoft sunucuları `--tlsrec` ile bölünmüş TLS
+ClientHello'yu kabul etmez ve script çalışırken Outlook bağlanamaz. Listeyi
+değiştirmek için script'i `sudo` yazmadan şöyle çalıştırın (script kendisi
+sudo'ya geçer ve bu değişkeni korur):
+
+```bash
+DESYNC_EXCLUDE_HOSTS="office.com outlook.com ornek.com" ./macos/scripts/turkey_dnsredir.sh
+```
+
+Boş bir değer (`DESYNC_EXCLUDE_HOSTS=" "`) muafiyeti kapatır.
+
 ## Ayarları manuel inceleme
 
 ```bash
@@ -231,6 +247,10 @@ sudo networksetup -setdnsservers              "Wi-Fi" Empty
   kapatır; elle kapatmak için `sudo pkill -9 -x ciadpi`.
 - **Script çalışınca internet kopuyor veya Discord "Update failed" diyor**:
   Yukarıdaki "ISS harici DNS'i engelliyorsa" bölümüne bakın.
+- **Script çalışınca Outlook veya başka bir site bağlanamıyor**: Bazı
+  sunucular `--tlsrec` ile bölünmüş TLS bağlantılarını reddeder. Sitenin alan
+  adını `DESYNC_EXCLUDE_HOSTS` listesine ekleyin (bkz. "Yöntem ↔ Argüman
+  Eşlemesi").
 - **DNS sızıntısı**: SOCKS5 default olarak DNS sorgularını uzaktan çözer ama
   bazı uygulamalar DNS'i kendi başına yapar. Bu yüzden script default yöntemde
   sistem DNS'ini Yandex'e ayarlar.

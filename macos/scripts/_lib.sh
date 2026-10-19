@@ -42,6 +42,12 @@ CIADPI_PORT="${CIADPI_PORT:-1080}"
 DEFAULT_DNS_V4_PRIMARY="${DEFAULT_DNS_V4_PRIMARY:-77.88.8.8}"
 DEFAULT_DNS_V4_SECONDARY="${DEFAULT_DNS_V4_SECONDARY:-77.88.8.1}"
 
+# Domains (and their subdomains) that ciadpi passes through without any
+# desync. Microsoft's servers (Outlook, Office 365, Microsoft account sign-in)
+# drop connections whose ClientHello is split across TLS records (--tlsrec),
+# so Outlook could not connect while the proxy was on.
+DESYNC_EXCLUDE_HOSTS="${DESYNC_EXCLUDE_HOSTS:-office.com office365.com outlook.com live.com microsoftonline.com microsoft.com cloud.microsoft msauth.net msftauth.net}"
+
 # ---- logging ---------------------------------------------------------------
 
 log()  { printf '\033[1;34m[goodbyedpi-turkey]\033[0m %s\n' "$*"; }
@@ -64,7 +70,7 @@ require_root() {
         # preserving its arguments and our tweakable env vars.
         local script="$1"; shift
         exec sudo \
-            --preserve-env=CIADPI_HOST,CIADPI_PORT,DEFAULT_DNS_V4_PRIMARY,DEFAULT_DNS_V4_SECONDARY \
+            --preserve-env=CIADPI_HOST,CIADPI_PORT,DEFAULT_DNS_V4_PRIMARY,DEFAULT_DNS_V4_SECONDARY,DESYNC_EXCLUDE_HOSTS \
             "$script" "$@"
     fi
 }
@@ -312,6 +318,22 @@ method_dns_mode() {
     esac
 }
 
+# Fill the CIADPI_ARGS array with the ciadpi arguments for the given method.
+# The first group matches DESYNC_EXCLUDE_HOSTS and applies no desync; `-A none`
+# starts the group holding the method's arguments, used for every other host.
+# An array keeps the space-separated host list in a single argument.
+# Args: $1 = method name
+build_ciadpi_args() {
+    local method_list
+    method_list="$(method_args "$1")"
+    CIADPI_ARGS=()
+    if [[ -n "${DESYNC_EXCLUDE_HOSTS// /}" ]]; then
+        CIADPI_ARGS+=(-H ":${DESYNC_EXCLUDE_HOSTS}" -A none)
+    fi
+    # shellcheck disable=SC2206
+    CIADPI_ARGS+=($method_list)
+}
+
 # Convenience: run the full one-shot workflow for the given method name.
 # Args: $1 = method name (default | alt | alt2 | alt3 | alt4 | alt5 | alt6)
 run_method_oneshot() {
@@ -336,8 +358,8 @@ run_method_oneshot() {
     fi
     start_sni_forward
 
-    # shellcheck disable=SC2046
-    start_ciadpi_foreground $(method_args "$method")
+    build_ciadpi_args "$method"
+    start_ciadpi_foreground "${CIADPI_ARGS[@]}"
 }
 
 stop_stale_processes() {
@@ -438,9 +460,9 @@ run_method_service_install() {
     rm -f "$LAUNCHD_PLIST"
 
     log "Yeni launchd plist yazılıyor: $LAUNCHD_PLIST"
-    # shellcheck disable=SC2046
+    build_ciadpi_args "$method"
     render_plist "$LAUNCHD_LABEL" "$CIADPI_BIN" \
-        -i "$CIADPI_HOST" -p "$CIADPI_PORT" $(method_args "$method") \
+        -i "$CIADPI_HOST" -p "$CIADPI_PORT" "${CIADPI_ARGS[@]}" \
         > "$LAUNCHD_PLIST"
     chown root:wheel "$LAUNCHD_PLIST"
     chmod 0644 "$LAUNCHD_PLIST"
