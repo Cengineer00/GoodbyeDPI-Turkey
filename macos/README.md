@@ -247,6 +247,11 @@ sudo networksetup -setdnsservers              "Wi-Fi" Empty
   kapatır; elle kapatmak için `sudo pkill -9 -x ciadpi`.
 - **Script çalışınca internet kopuyor veya Discord "Update failed" diyor**:
   Yukarıdaki "ISS harici DNS'i engelliyorsa" bölümüne bakın.
+- **İnternet yalnızca script açıkken çalışıyor (örn. Ethernet'te)**: Script
+  temiz kapanmadığında (`kill -9`, güç kesintisi) SOCKS proxy ve DNS o ağ
+  servisinde açık kalır. Script artık başlarken bu kalıntıyı "önceki ayar"
+  olarak kaydetmiyor; mevcut kalıntıyı temizlemek için yukarıdaki "Geri al"
+  komutlarını servis adıyla çalıştırın (`networksetup -listallnetworkservices`).
 - **Script çalışınca Outlook veya başka bir site bağlanamıyor**: Bazı
   sunucular `--tlsrec` ile bölünmüş TLS bağlantılarını reddeder. Sitenin alan
   adını `DESYNC_EXCLUDE_HOSTS` listesine ekleyin (bkz. "Yöntem ↔ Argüman

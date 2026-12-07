@@ -145,6 +145,23 @@ save_network_state() {
         dns_list="$(echo "$dns_list" | tr '\n' ' ' | sed 's/ *$//')"
     fi
 
+    # A run that exited without cleaning up (kill -9, power loss, crash)
+    # leaves our own proxy and DNS behind. Saving those as the "previous"
+    # state would make every later run restore them, leaving the service
+    # with no internet unless ciadpi is running. Treat them as unset.
+    if [[ "${socks_enabled:-No}" == "Yes" \
+          && "${socks_server:-}" == "$CIADPI_HOST" \
+          && "${socks_port:-}" == "$CIADPI_PORT" ]]; then
+        warn "${service}: önceki çalıştırmadan kalan SOCKS proxy bulundu; kapalı olarak kaydediliyor."
+        socks_enabled="No"
+    fi
+    case "$dns_list" in
+        "127.0.0.1 127.0.0.1"|"${DEFAULT_DNS_V4_PRIMARY} ${DEFAULT_DNS_V4_SECONDARY}")
+            warn "${service}: önceki çalıştırmadan kalan DNS ayarı bulundu; boş (DHCP) olarak kaydediliyor."
+            dns_list="empty"
+            ;;
+    esac
+
     {
         echo "# Saved by GoodbyeDPI-Turkey on $(date '+%Y-%m-%d %H:%M:%S')"
         echo "SERVICE=$(printf '%q' "$service")"
